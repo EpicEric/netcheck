@@ -1,0 +1,97 @@
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::{Color, Style};
+use ratatui::text::Line;
+use ratatui::widgets::{Block, List, Paragraph, Wrap};
+use ratatui::Frame;
+
+use super::unix_now;
+use crate::report::{list, ms};
+use crate::state::Snapshot;
+
+pub fn draw(frame: &mut Frame, area: Rect, snapshot: &Snapshot) {
+    let [info, anomalies] =
+        Layout::vertical([Constraint::Length(14), Constraint::Min(4)]).areas(area);
+    let link = &snapshot.link;
+    let extra = &snapshot.extra;
+
+    let mut lines = vec![
+        Line::raw(format!(
+            "interface {}  gateway {}  gateway6 {}",
+            link.interface.as_deref().unwrap_or("-"),
+            link.gateway.as_deref().unwrap_or("-"),
+            link.gateway6.as_deref().unwrap_or("-")
+        )),
+        Line::raw(format!("ipv4 {}", list(&link.ipv4))),
+        Line::raw(format!("ipv6 {}", list(&link.ipv6))),
+        Line::raw(format!("dns  {}", list(&link.dns_servers))),
+    ];
+    lines.push(match &link.wifi {
+        Some(wifi) => Line::raw(format!(
+            "wifi {} {} channel {}  rate {} Mbit/s  rssi {} dBm  signal {}%",
+            wifi.ssid.as_deref().unwrap_or("-"),
+            wifi.band.as_deref().unwrap_or("-"),
+            wifi.channel
+                .map_or("-".into(), |channel| channel.to_string()),
+            ms(wifi.rate_mbps),
+            wifi.rssi_dbm.map_or("-".into(), |rssi| rssi.to_string()),
+            wifi.signal_pct
+                .map_or("-".into(), |signal| signal.to_string())
+        )),
+        None => Line::raw("wifi -"),
+    });
+    lines.push(match &link.tailscale {
+        Some(tailscale) => Line::raw(format!(
+            "tailscale {} {}  MagicDNS {}",
+            tailscale.state,
+            list(&tailscale.ips),
+            tailscale.magic_dns_suffix.as_deref().unwrap_or("off")
+        )),
+        None => Line::raw("tailscale -"),
+    });
+    lines.push(Line::raw(format!("vpn  {}", list(&link.vpn_interfaces))));
+    lines.push(if link.route_warnings.is_empty() {
+        Line::styled("routes ok", Style::default().fg(Color::Green))
+    } else {
+        Line::styled(
+            format!("routes {}", list(&link.route_warnings)),
+            Style::default().fg(Color::Yellow),
+        )
+    });
+    lines.push(Line::raw(format!(
+        "global ipv6 {}  resolve A {} ms  AAAA {} ms",
+        extra.has_global_v6,
+        ms(extra.a_ms),
+        ms(extra.aaaa_ms)
+    )));
+    lines.push(Line::raw(format!(
+        "connect v4 {} ms  v6 {} ms  happy eyeballs delay {} ms",
+        ms(extra.v4_connect_ms),
+        ms(extra.v6_connect_ms),
+        ms(extra.happy_eyeballs_delay_ms)
+    )));
+    lines.push(Line::raw(format!(
+        "path MTU to 1.1.1.1 {}",
+        extra.pmtu.map_or("-".into(), |pmtu| pmtu.to_string())
+    )));
+    frame.render_widget(
+        Paragraph::new(lines)
+            .wrap(Wrap { trim: true })
+            .block(Block::bordered().title(" Link & Extras ")),
+        info,
+    );
+
+    let now = unix_now();
+    let items = snapshot.anomalies.iter().rev().map(|anomaly| {
+        format!(
+            "{:>5} s ago  {}",
+            now.saturating_sub(anomaly.unix_time),
+            anomaly.what
+        )
+    });
+    frame.render_widget(
+        List::new(items)
+            .style(Style::default().fg(Color::Yellow))
+            .block(Block::bordered().title(" Anomalies, last 15 min ")),
+        anomalies,
+    );
+}

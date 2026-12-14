@@ -1,0 +1,19 @@
+[package]
+name = "netcheck"
+version = "0.1.0"
+edition = "2021"
+authors = ["Patrick José Pereira <patrickelectric@gmail.com>"]
+description = "Terminal tool to diagnose internet speed and quality"
+license = "MIT"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+ratatui = "0.30"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+socket2 = "0.6"
+tokio = { version = "1", features = ["full"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+webpki-roots = "1"
