@@ -3,11 +3,29 @@
 Terminal tool to find out why the internet is slow or flaky: Wi-Fi, router, ISP, DNS or IPv6/MTU.
 
 ```sh
-cargo run --release                         # TUI
-cargo run --release -- --run-speedtest      # TUI, speed test at launch
-cargo run --release -- --once               # one round, text report
-cargo run --release -- --once --json        # one round, JSON report
-cargo run --release -- --once --run-speedtest --speed-provider all   # every speed provider
+Terminal tool to diagnose internet speed and quality
+
+Usage: netcheck [OPTIONS]
+
+Options:
+      --once
+          Run one round of every probe, print a report and exit
+      --json
+          Print the --once report as JSON
+      --run-speedtest
+          Run the speed test, at launch in the TUI
+      --speed-url <SPEED_URL>
+          Custom download URL for the speed test, provider "custom"
+      --speed-provider <SPEED_PROVIDER>
+          Speed test providers, comma separated or repeated, "all" runs every one
+      --interval-ms <INTERVAL_MS>
+          Interval between hop probes [default: 1000]
+  -v, --verbose
+          Show the anomaly log in the text report
+  -h, --help
+          Print help
+  -V, --version
+          Print version
 ```
 
 It export JSON and text report to the current folder.
